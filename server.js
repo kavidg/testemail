@@ -1,11 +1,12 @@
 import express from "express";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import cors from "cors";
 import dotenv from "dotenv";
 
 dotenv.config();
 
 const app = express();
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const allowedOrigins = [
   "https://testemail-production.up.railway.app",
@@ -37,14 +38,44 @@ const fecha = new Date().toLocaleDateString("es-ES", {
 });
 
 // 📧 Configura tu transporte de correo
-const transporter = nodemailer.createTransport({
-  service: "gmail",
-  auth: {
-    user: process.env.EMAIL_USER, // desde .env o variables de Hostinger
-    pass: process.env.EMAIL_PASS, // clave de aplicación Gmail
-  },
-});
+// const transporter = nodemailer.createTransport({
+//   service: "gmail",
+//   auth: {
+//     user: process.env.EMAIL_USER, // desde .env o variables de Hostinger
+//     pass: process.env.EMAIL_PASS, // clave de aplicación Gmail
+//   },
+// });
 
+app.post("/send-email", async (req, res) => {
+  const { idCliente, email, nombreCliente, nombreProyecto, pdfBase64 } = req.body;
+
+  if (!email) {
+    return res.status(400).json({ message: "Email requerido" });
+  }
+
+  try {
+    await resend.emails.send({
+      from: `"ArmyOne Cotizador" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: nombreProyecto
+        ? `Cotización ${nombreProyecto}`
+        : "Cotización ArmyOne",
+      text: `Hola ${nombreCliente},\nAdjuntamos la cotización para el proyecto "${nombreProyecto}".`,
+      attachments: [
+        {
+          filename: `${idCliente}_${nombreCliente}_${nombreProyecto}_${fecha}.pdf`,
+          content: pdfBase64.split("base64,")[1],
+          encoding: "base64",
+        },
+      ],
+    });
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: error.message });
+  }
+});
 // 📨 Endpoint para enviar el correo con PDF
 app.post("/send-email", async (req, res) => {
 
