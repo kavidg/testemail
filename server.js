@@ -6,11 +6,27 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const app = express();
+
+const allowedOrigins = [
+  "https://testemail-production.up.railway.app",
+  "https://estimation.armyone.co",
+];
+
 app.use(cors({
-  origin: ["https://estimation.armyone.co/"], // 👈 reemplaza por tu URL real del cotizador
+  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+
+    if (allowedOrigins.includes(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error("No permitido por CORS"));
+    }
+  },
   methods: ["GET", "POST"],
   allowedHeaders: ["Content-Type"],
+  credentials: true
 }));
+
 app.use(express.json({ limit: "10mb" }));
 
 // 🕓 Fecha formateada (ej: 24 de octubre de 2025)
@@ -31,6 +47,7 @@ const transporter = nodemailer.createTransport({
 
 // 📨 Endpoint para enviar el correo con PDF
 app.post("/send-email", async (req, res) => {
+
   const { idCliente, email, nombreCliente, nombreProyecto, pdfBase64 } = req.body;
 
   if (!email || !pdfBase64) {
@@ -41,7 +58,9 @@ app.post("/send-email", async (req, res) => {
     const mailOptions = {
       from: `"ArmyOne Cotizador" <${process.env.EMAIL_USER}>`,
       to: email,
-      subject: `Cotización ${nombreProyecto}`,
+      subject: nombreProyecto
+        ? `Cotización ${nombreProyecto}`
+        : "Cotización ArmyOne",
       text: `Hola ${nombreCliente},\nAdjuntamos la cotización para el proyecto "${nombreProyecto}".`,
       attachments: [
         {
